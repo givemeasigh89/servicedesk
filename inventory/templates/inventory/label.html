@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Наклейка {{ device.number|default:device.name }}</title>
+<style>
+  @font-face { font-family: "Golos"; src: url("{% static 'fonts/golos-cyr.woff2' %}") format("woff2"); unicode-range: U+0400-045F; font-weight: 400 700; }
+  @font-face { font-family: "Golos"; src: url("{% static 'fonts/golos-lat.woff2' %}") format("woff2"); font-weight: 400 700; }
+  body { font-family: "Golos", system-ui, sans-serif; margin: 24px; color: #13232a; }
+  .label { display: inline-flex; gap: 3mm; align-items: center; border: 1px dashed #999; padding: 2mm 3mm; width: 58mm; box-sizing: border-box; }
+  .label img { width: 20mm; height: 20mm; flex: none; }
+  .num { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+  .label span { display: block; font-size: 9px; line-height: 1.3; }
+  .hint { color: #555; margin-bottom: 16px; }
+  @media print { .hint { display: none; } body { margin: 0; } .label { border: none; } }
+</style></head>
+<body>
+<p class="hint">Ctrl+P, печать на принтере этикеток 58 мм. Скан камерой телефона откроет карточку устройства.</p>
+<div class="label">
+  <img src="{% url 'device_qr' device.pk %}" alt="QR">
+  <div>
+    {% if device.number %}<div class="num">{{ device.number }}</div>{% endif %}
+    <span><b>{{ device.name }}</b></span>
+    <span>{{ device.location.client.name }}, {{ device.location.name }}</span>
+    {% if device.department %}<span>{{ device.department.name }}</span>{% endif %}
+    {% if device.serial_number %}<span>S/N {{ device.serial_number }}</span>{% endif %}
+  </div>
+</div>
+</body></html>

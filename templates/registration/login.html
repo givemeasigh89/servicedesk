@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="login">
+  <form method="post" class="login-card">
+    {% csrf_token %}
+    <div class="brand brand-dark"><span class="brand-mark"></span>ServiceDesk</div>
+    <p class="muted">Кассы, компьютеры и оборудование магазинов</p>
+    {% if form.errors %}<div class="toast toast-error">Логин или пароль не подошли. Проверьте раскладку и Caps Lock.</div>{% endif %}
+    <label class="field">Логин<input type="text" name="username" autofocus autocomplete="username" required value="{{ form.username.value|default:'' }}"></label>
+    <label class="field">Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn btn-primary btn-block">Войти</button>
+    <p class="muted small">Браузер запомнит вход на 60 дней.</p>
+  </form>
+</div>
+{% endblock %}

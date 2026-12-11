@@ -1,0 +1,6 @@
+{{ form.loc_map|json_script:"loc-map" }}
+<div class="grid">
+  {% include "inventory/_field.html" with field=form.client %}
+  {% include "inventory/_field.html" with field=form.location %}
+  {% include "inventory/_field.html" with field=form.department %}
+</div>

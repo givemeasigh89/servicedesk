@@ -1,0 +1,25 @@
+<ol class="timeline">
+{% for e in entries %}
+  <li class="ev ev-{% if e.rec.history_type == '+' %}add{% elif e.rec.history_type == '-' %}del{% elif e.reason %}op{% else %}edit{% endif %}">
+    <div class="ev-head">
+      <b>{% if e.rec.history_user %}{{ e.rec.history_user.get_full_name|default:e.rec.history_user.username }}{% else %}Система{% endif %}</b>
+      <span>{% if e.rec.history_type == "+" %}добавил(а){% elif e.rec.history_type == "-" %}удалил(а){% else %}изменил(а){% endif %}</span>
+      {% if show_device %}
+        {% if e.rec.number %}<span class="asset sm">{{ e.rec.number }}</span>{% endif %}
+        {% if e.rec.id in alive %}<a href="{% url 'device_detail' e.rec.id %}">{{ e.rec.name }}</a>{% else %}<s>{{ e.rec.name }}</s>{% endif %}
+      {% endif %}
+      <time class="muted small">{{ e.rec.history_date|date:"d.m.Y H:i" }}</time>
+    </div>
+    {% if e.reason %}<div class="ev-reason">{{ e.reason }}</div>{% endif %}
+    {% if e.changes %}
+    <table class="diff">
+      {% for c in e.changes %}
+      <tr><th>{{ c.field }}</th><td class="old">{{ c.old }}</td><td class="arrow">→</td><td class="new">{{ c.new }}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </li>
+{% empty %}
+  <li class="muted">Изменений пока нет.</li>
+{% endfor %}
+</ol>

@@ -1,0 +1,40 @@
+{% if filtered %}
+  <div class="results-head">
+    <span>Найдено <b>{{ total }}</b>{% if total > 300 %}, показаны первые 300{% endif %}</span>
+    {% if hidden_scrapped %}<a class="small" href="?{% if q %}q={{ q|urlencode }}&{% endif %}status=200">ещё {{ hidden_scrapped }} в 200</a>{% endif %}
+  </div>
+  {% if devices %}
+  <div class="rows">
+    {% for d in devices %}{% include "inventory/_device_row.html" with show_location=True %}{% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <p>По запросу «{{ q }}» ничего нет.</p>
+    <p class="muted small">Номер можно вводить без дефиса и нулей: «к123» найдёт K-0123. Или сбросьте фильтры.</p>
+  </div>
+  {% endif %}
+{% else %}
+  <div class="home-grid">
+    <section class="panel">
+      <h2 class="panel-title">Клиенты</h2>
+      <div class="list">
+        {% for c in client_cards %}
+        <a class="list-item" href="{% url 'home' %}?client={{ c.pk }}">
+          <b>{{ c.name }}</b>
+          <span class="muted small">{{ c.n_loc }} маг., {{ c.n_dev }} устр.</span>
+        </a>
+        {% empty %}
+        <div class="empty">Клиентов пока нет.{% if user.is_staff %} <a href="{% url 'admin:inventory_client_add' %}">Добавить в админке</a>{% endif %}</div>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="panel">
+      <h2 class="panel-title">Недавно менялись</h2>
+      {% if recent %}
+      <div class="rows rows-compact">
+        {% for d in recent %}{% include "inventory/_device_row.html" with show_location=True %}{% endfor %}
+      </div>
+      {% else %}<div class="empty">Устройств пока нет.</div>{% endif %}
+    </section>
+  </div>
+{% endif %}

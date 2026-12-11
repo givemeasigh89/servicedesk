@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Переместить {{ device.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ device.get_absolute_url }}">{{ device.name }}</a></nav>
+<h1 class="page-title">Переместить {% asset_tag device %} {{ device.name }}</h1>
+<p class="muted">Сейчас: {{ device.location.client.name }}, {{ device.location.name }}{% if device.department %}, {{ device.department.name }}{% endif %}.
+  При переезде в другой магазин подключение к роутеру или свитчу сбросится.</p>
+
+<form method="post" class="form" data-place data-api="{% url 'api_location_options' 0 %}">
+  {% csrf_token %}
+  <fieldset class="panel">
+    <legend>Куда</legend>
+    {% include "inventory/_place_fields.html" %}
+    {% include "inventory/_field.html" with field=form.comment %}
+  </fieldset>
+  <div class="form-bar">
+    <button class="btn btn-primary">{% icon "move" %}Переместить</button>
+    <a class="btn btn-quiet" href="{{ device.get_absolute_url }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

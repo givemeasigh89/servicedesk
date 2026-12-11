@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Поиск{% endblock %}
+{% block content %}
+<form id="search-form" class="search" method="get" action="{% url 'home' %}">
+  <label class="search-box">
+    {% icon "search" "search-i" %}
+    <input type="search" name="q" value="{{ q }}" autofocus autocomplete="off" enterkeyhint="search"
+           placeholder="Номер K-0123, SC-45, IP, серийник, адрес…" aria-label="Поиск устройства">
+    <kbd class="search-kbd">/</kbd>
+  </label>
+  <input type="hidden" name="go" value="1">
+  <div class="filters">
+    <select name="client" data-autosubmit data-reset="location,department" aria-label="Клиент">
+      <option value="">Все клиенты</option>
+      {% for c in clients %}<option value="{{ c.pk }}" {% if f.client == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <select name="location" data-autosubmit data-reset="department" aria-label="Локация">
+      <option value="">Все магазины</option>
+      {% for l in locations %}<option value="{{ l.pk }}" {% if f.location == l.pk|stringformat:"s" %}selected{% endif %}>{% if not f.client %}{{ l.client.name }}: {% endif %}{{ l.name }}</option>{% endfor %}
+    </select>
+    {% if departments %}
+    <select name="department" data-autosubmit aria-label="Отдел">
+      <option value="">Все отделы</option>
+      {% for d in departments %}<option value="{{ d.pk }}" {% if f.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select name="type" data-autosubmit aria-label="Вид устройства">
+      <option value="">Все виды</option>
+      {% for t in types %}<option value="{{ t.pk }}" {% if f.type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select>
+    <select name="status" data-autosubmit aria-label="Статус">
+      <option value="">Кроме 200</option>
+      {% for v, l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+    {% if filtered %}<a class="btn btn-quiet btn-sm" href="{% url 'home' %}">Сбросить</a>{% endif %}
+  </div>
+</form>
+<div id="results">{% include "inventory/_results.html" %}</div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ location.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'client_list' %}">Магазины</a><span>/</span><a href="{% url 'home' %}?client={{ location.client.pk }}">{{ location.client.name }}</a></nav>
+<header class="page-head">
+  <div>
+    <h1 class="page-title">{{ location.name }}</h1>
+    {% if location.address %}<div class="muted with-icon">{% icon "pin" %}{{ location.address }}</div>{% endif %}
+  </div>
+  {% if perms.inventory.add_device %}<a class="btn btn-primary" href="{% url 'device_create' %}?location={{ location.pk }}">{% icon "plus" %}Добавить сюда</a>{% endif %}
+</header>
+
+{% if location.contact or location.internet_provider or location.notes %}
+<div class="panel facts">
+  {% if location.contact %}<div><span class="fact-k">Контакт</span>{{ location.contact }}</div>{% endif %}
+  {% if location.internet_provider %}<div><span class="fact-k">Интернет</span>{{ location.internet_provider }}</div>{% endif %}
+  {% if location.notes %}<div class="wide"><span class="fact-k">Заметки</span>{{ location.notes|linebreaksbr }}</div>{% endif %}
+</div>
+{% endif %}
+
+<div class="tabs" role="tablist" data-tabs>
+  <button class="tab on" data-tab="devices" role="tab">{% icon "list" %}Устройства <span class="count">{{ device_count }}</span></button>
+  <button class="tab" data-tab="network" role="tab">{% icon "network" %}Схема сети</button>
+  {% if scrapped_count %}<a class="tab-link small" href="{% url 'home' %}?location={{ location.pk }}&status=200">{{ scrapped_count }} в 200</a>{% endif %}
+</div>
+
+<div data-panel="devices">
+  {% for dep, devices in groups %}
+  <section class="dep">
+    <div class="dep-head">
+      <h2>{% if dep %}{{ dep.name }}{% else %}Без отдела{% endif %} <span class="count">{{ devices|length }}</span></h2>
+      {% if perms.inventory.add_device and dep %}<a class="btn btn-quiet btn-sm" href="{% url 'device_create' %}?location={{ location.pk }}&department={{ dep.pk }}">{% icon "plus" %}В этот отдел</a>{% endif %}
+    </div>
+    {% if devices %}
+    <div class="rows">{% for d in devices %}{% include "inventory/_device_row.html" with hide_department=True %}{% endfor %}</div>
+    {% else %}<p class="muted small">В отделе пока ничего нет.</p>{% endif %}
+  </section>
+  {% empty %}
+  <div class="empty">В магазине нет ни отделов, ни устройств. Отделы добавляются в админке.</div>
+  {% endfor %}
+</div>
+
+<div data-panel="network" hidden>
+  <div class="panel net">
+    {% if tree %}
+    <ul class="net-tree">
+      <li>
+        <div class="node node-inet">{% icon "globe" "node-i" %}<span class="node-t"><b>Интернет</b>{% if location.internet_provider %}<span class="small">{{ location.internet_provider|truncatechars:50 }}</span>{% endif %}</span></div>
+        <ul>{% for node in tree %}{% include "inventory/_tree_node.html" %}{% endfor %}</ul>
+      </li>
+    </ul>
+    {% else %}
+    <div class="empty">На схеме пока пусто. Добавьте роутер, затем у свитчей и устройств укажите «Подключено к».</div>
+    {% endif %}
+  </div>
+  {% if unlinked %}
+  <section class="dep">
+    <div class="dep-head"><h2>Подключение не указано <span class="count">{{ unlinked|length }}</span></h2></div>
+    <p class="muted small">Откройте устройство, нажмите «Изменить» и выберите, к чему оно подключено.</p>
+    <div class="rows">{% for d in unlinked %}{% include "inventory/_device_row.html" %}{% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

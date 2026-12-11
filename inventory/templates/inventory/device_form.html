@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}Новое устройство{% else %}Изменить {{ device.name }}{% endif %}{% endblock %}
+{% block content %}
+<nav class="crumbs">{% if device %}<a href="{{ device.get_absolute_url }}">{{ device.name }}</a>{% else %}<a href="{% url 'home' %}">Поиск</a>{% endif %}</nav>
+<h1 class="page-title">{% if is_new %}Новое устройство{% else %}Изменить: {{ device.name }}{% endif %}</h1>
+
+<form method="post" class="form" id="device-form" data-place
+      data-api="{% url 'api_location_options' 0 %}" data-next="{% url 'api_next_number' 0 %}"
+      data-exclude="{{ device.pk|default:'' }}">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="toast toast-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  {{ form.type_flags|json_script:"type-flags" }}
+
+  <fieldset class="panel">
+    <legend>Где стоит</legend>
+    {% include "inventory/_place_fields.html" %}
+  </fieldset>
+
+  <fieldset class="panel">
+    <legend>Что это</legend>
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.device_type %}
+      {% include "inventory/_field.html" with field=form.number %}
+      {% include "inventory/_field.html" with field=form.name %}
+    </div>
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.model %}
+      {% include "inventory/_field.html" with field=form.serial_number %}
+      {% include "inventory/_field.html" with field=form.status %}
+    </div>
+  </fieldset>
+
+  <fieldset class="panel">
+    <legend>Сеть и удалённый доступ</legend>
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.ip_address %}
+      {% include "inventory/_field.html" with field=form.mac_address %}
+      {% include "inventory/_field.html" with field=form.anydesk_id %}
+      {% include "inventory/_field.html" with field=form.teamviewer_id %}
+    </div>
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.uplink %}
+      {% include "inventory/_field.html" with field=form.uplink_port %}
+    </div>
+  </fieldset>
+
+  <fieldset class="panel" id="cash-section">
+    <legend>Касса и эквайринг</legend>
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.frontol_version %}
+      {% include "inventory/_field.html" with field=form.frontol_license %}
+    </div>
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.kkt_reg_number %}
+      {% include "inventory/_field.html" with field=form.fn_number %}
+      {% include "inventory/_field.html" with field=form.fn_expiry %}
+    </div>
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.has_acquiring %}
+      {% include "inventory/_field.html" with field=form.acquiring_bank %}
+      {% include "inventory/_field.html" with field=form.terminal_id %}
+    </div>
+  </fieldset>
+
+  <fieldset class="panel">
+    <legend>Заметки</legend>
+    {% include "inventory/_field.html" with field=form.notes %}
+  </fieldset>
+
+  <div class="form-bar">
+    <button class="btn btn-primary">{% if is_new %}Добавить устройство{% else %}Сохранить{% endif %}</button>
+    <a class="btn btn-quiet" href="{% if device %}{{ device.get_absolute_url }}{% else %}{% url 'home' %}{% endif %}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

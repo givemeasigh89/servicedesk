@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{% if device.number %}{{ device.number }} {% endif %}{{ device.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs">
+  <a href="{% url 'home' %}?client={{ device.location.client.pk }}">{{ device.location.client.name }}</a><span>/</span>
+  <a href="{{ device.location.get_absolute_url }}">{{ device.location.name }}</a>
+  {% if device.department %}<span>/</span><a href="{% url 'home' %}?location={{ device.location.pk }}&department={{ device.department.pk }}">{{ device.department.name }}</a>{% endif %}
+</nav>
+
+<header class="dev-head status-{{ device.status }}">
+  <div class="dev-id">
+    {% if device.number %}{% asset_tag device "lg" %}{% endif %}
+    <div>
+      <h1 class="page-title">{{ device.name }}</h1>
+      <div class="muted with-icon">{% icon device.device_type.icon %}{{ device.device_type.name }}{% if device.model %}, {{ device.model }}{% endif %}
+        <span class="status s-{{ device.status }}">{{ device.get_status_display }}</span></div>
+    </div>
+  </div>
+  <div class="actions">
+    {% if perms.inventory.change_device %}
+    <a class="btn btn-primary" href="{% url 'device_edit' device.pk %}">{% icon "pencil" %}Изменить</a>
+    <a class="btn" href="{% url 'device_move' device.pk %}">{% icon "move" %}Переместить</a>
+    {% endif %}
+    {% if perms.inventory.add_device %}<a class="btn" href="{% url 'device_create' %}?copy={{ device.pk }}" title="Создать устройство с такими же параметрами">{% icon "copy" %}Копия</a>{% endif %}
+    <a class="btn" href="{% url 'device_label' device.pk %}" target="_blank">{% icon "qr" %}Наклейка</a>
+    {% if perms.inventory.change_device and device.status != "200" %}
+    <details class="danger-pop">
+      <summary class="btn btn-danger-quiet">{% icon "archive" %}В 200</summary>
+      <form method="post" action="{% url 'device_scrap' device.pk %}" class="pop">
+        {% csrf_token %}
+        <p>Устройство уйдёт в 200 и пропадёт из поиска и схемы сети. Вернуть можно через «Изменить».</p>
+        {{ scrap_form.comment }}
+        <button class="btn btn-danger">Отправить в 200</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+</header>
+
+<div class="dev-layout">
+  <div class="dev-info">
+    <section class="panel">
+      <h2 class="panel-title">Основное</h2>
+      <dl class="props">
+        <dt>Внутр. номер</dt><dd>{% if device.number %}<span class="data copy" data-copy="{{ device.number }}">{{ device.number }}</span>{% else %}—{% endif %}</dd>
+        <dt>Магазин</dt><dd><a href="{{ device.location.get_absolute_url }}">{{ device.location.client.name }}, {{ device.location.name }}</a>{% if device.location.address %}<span class="muted small block">{{ device.location.address }}</span>{% endif %}</dd>
+        <dt>Отдел</dt><dd>{{ device.department.name|default:"—" }}</dd>
+        <dt>Модель</dt><dd>{{ device.model|default:"—" }}</dd>
+        <dt>Серийный №</dt><dd>{% if device.serial_number %}<span class="data copy" data-copy="{{ device.serial_number }}">{{ device.serial_number }}</span>{% else %}—{% endif %}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">Сеть и удалённый доступ</h2>
+      <dl class="props">
+        <dt>IP</dt><dd>{% if device.ip_address %}<span class="data copy" data-copy="{{ device.ip_address }}">{{ device.ip_address }}</span>{% else %}—{% endif %}</dd>
+        <dt>MAC</dt><dd>{% if device.mac_address %}<span class="data copy" data-copy="{{ device.mac_address }}">{{ device.mac_address }}</span>{% else %}—{% endif %}</dd>
+        <dt>AnyDesk</dt><dd>{% if device.anydesk_id %}<span class="data copy" data-copy="{{ device.anydesk_id }}">{{ device.anydesk_id }}</span> <a class="small with-icon" href="anydesk:{{ device.anydesk_id|cut:' ' }}">{% icon "link" %}подключиться</a>{% else %}—{% endif %}</dd>
+        <dt>TeamViewer</dt><dd>{% if device.teamviewer_id %}<span class="data copy" data-copy="{{ device.teamviewer_id }}">{{ device.teamviewer_id }}</span>{% else %}—{% endif %}</dd>
+        <dt>Подключено к</dt><dd>{% if device.uplink %}<a href="{{ device.uplink.get_absolute_url }}">{{ device.uplink.name }}</a>{% if device.uplink_port %}, порт {{ device.uplink_port }}{% endif %}{% else %}—{% endif %}</dd>
+        {% if downlinks %}
+        <dt>Подключены сюда</dt>
+        <dd><ul class="plain">{% for d in downlinks %}<li><a href="{{ d.get_absolute_url }}">{{ d.name }}</a>{% if d.uplink_port %} <span class="muted small">порт {{ d.uplink_port }}</span>{% endif %}</li>{% endfor %}</ul></dd>
+        {% endif %}
+      </dl>
+    </section>
+
+    {% if device.device_type.is_cash or device.frontol_version or device.kkt_reg_number or device.fn_number or device.has_acquiring %}
+    <section class="panel">
+      <h2 class="panel-title">Касса</h2>
+      <dl class="props">
+        <dt>Frontol</dt><dd>{{ device.get_frontol_version_display }}{% if device.frontol_license %}, лицензия <span class="data copy" data-copy="{{ device.frontol_license }}">{{ device.frontol_license }}</span>{% endif %}</dd>
+        <dt>Рег. № ККТ</dt><dd>{% if device.kkt_reg_number %}<span class="data copy" data-copy="{{ device.kkt_reg_number }}">{{ device.kkt_reg_number }}</span>{% else %}—{% endif %}</dd>
+        <dt>Номер ФН</dt><dd>{% if device.fn_number %}<span class="data copy" data-copy="{{ device.fn_number }}">{{ device.fn_number }}</span>{% else %}—{% endif %}{% if device.fn_expiry %} <span class="muted small">до {{ device.fn_expiry|date:"d.m.Y" }}</span>{% endif %}</dd>
+        <dt>Эквайринг</dt><dd>{% if device.has_acquiring %}{{ device.acquiring_bank.name|default:"банк не указан" }}{% if device.terminal_id %}, TID <span class="data copy" data-copy="{{ device.terminal_id }}">{{ device.terminal_id }}</span>{% endif %}{% else %}нет{% endif %}</dd>
+      </dl>
+    </section>
+    {% endif %}
+
+    {% if device.notes %}
+    <section class="panel"><h2 class="panel-title">Заметки</h2><div class="notes">{{ device.notes|linebreaksbr }}</div></section>
+    {% endif %}
+
+    <section class="panel">
+      <h2 class="panel-title">История</h2>
+      {% include "inventory/_history.html" with entries=history %}
+    </section>
+  </div>
+
+  <aside class="dev-photos">
+    <section class="panel">
+      <h2 class="panel-title">Фото <span class="count">{{ device.photos.count }}</span></h2>
+      {% with photos=device.photos.all %}
+      {% if photos %}
+      <div class="gallery" data-gallery>
+        {% for p in photos %}
+        <figure class="ph{% if forloop.first %} ph-main{% endif %}">
+          <button type="button" class="ph-open" data-full="{{ p.image.url }}" data-caption="{{ p.caption }}">
+            <img src="{{ p.image.url }}" alt="{{ p.caption|default:device.name }}" loading="lazy">
+          </button>
+          <figcaption class="small muted">{% if p.caption %}{{ p.caption }}, {% endif %}{{ p.uploaded_at|date:"d.m.Y" }}{% if p.uploaded_by %}, {{ p.uploaded_by }}{% endif %}</figcaption>
+        </figure>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted small">Фото помогают найти устройство тому, кто ни разу не был в магазине.</p>
+      {% endif %}
+      {% endwith %}
+      {% if perms.inventory.add_devicephoto %}
+      <form method="post" action="{% url 'device_photo_add' device.pk %}" enctype="multipart/form-data" class="upload">
+        {% csrf_token %}
+        <label class="upload-pick">{% icon "image" %}<span data-upload-label>Выбрать фото</span>{{ photo_form.image }}</label>
+        {{ photo_form.caption }}
+        <button class="btn btn-sm">Загрузить</button>
+      </form>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+
+<dialog class="lightbox" id="lightbox">
+  <img alt="">
+  <p class="lb-cap"></p>
+  <button class="lb-btn lb-close" data-lb="close" aria-label="Закрыть">{% icon "x" %}</button>
+  <button class="lb-btn lb-prev" data-lb="prev" aria-label="Предыдущее">{% icon "chev-l" %}</button>
+  <button class="lb-btn lb-next" data-lb="next" aria-label="Следующее">{% icon "chev-r" %}</button>
+</dialog>
+{% endblock %}

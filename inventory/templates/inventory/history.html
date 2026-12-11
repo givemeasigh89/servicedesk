@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}История{% endblock %}
+{% block content %}
+<h1 class="page-title">История</h1>
+<div class="seg">
+  <a href="{% url 'history' %}" class="{% if not kind %}on{% endif %}">Все изменения</a>
+  <a href="?kind=moves" class="{% if kind == 'moves' %}on{% endif %}">Перемещения</a>
+  <a href="?kind=scrap" class="{% if kind == 'scrap' %}on{% endif %}">В 200</a>
+</div>
+<section class="panel">
+  {% include "inventory/_history.html" with show_device=True %}
+</section>
+<p class="muted small">Последние 150 записей по устройствам. Изменения справочников видны в админке, кнопка «История» у записи.</p>
+{% endblock %}

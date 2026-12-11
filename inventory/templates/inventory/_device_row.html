@@ -1,0 +1,21 @@
+<a class="row status-{{ d.status }}" href="{{ d.get_absolute_url }}">
+  <span class="row-tag">{% asset_tag d %}</span>
+  <span class="row-main">
+    <span class="row-name">{% icon d.device_type.icon "i-type" %}<b>{{ d.name }}</b></span>
+    <span class="muted small">{{ d.device_type.name }}{% if d.model %}, {{ d.model }}{% endif %}</span>
+  </span>
+  {% if show_location %}
+  <span class="row-loc small">
+    <span>{{ d.location.client.name }}, {{ d.location.name }}</span>
+    {% if d.department %}<span class="muted">{{ d.department.name }}</span>{% endif %}
+  </span>
+  {% elif d.department and not hide_department %}
+  <span class="row-loc small muted">{{ d.department.name }}</span>
+  {% else %}<span class="row-loc"></span>
+  {% endif %}
+  <span class="row-net small">
+    {% if d.ip_address %}<span class="data">{{ d.ip_address }}</span>{% endif %}
+    {% if d.anydesk_id %}<span class="data muted" title="AnyDesk">AD {{ d.anydesk_id }}</span>{% endif %}
+  </span>
+  <span class="row-status">{% if d.status != "active" %}<span class="status s-{{ d.status }}">{{ d.get_status_display }}</span>{% endif %}</span>
+</a>

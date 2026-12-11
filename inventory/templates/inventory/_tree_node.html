@@ -1,0 +1,14 @@
+<li>
+  <a class="node {% if node.device.device_type.is_network %}node-hub{% endif %} status-{{ node.device.status }}" href="{{ node.device.get_absolute_url }}">
+    {% if node.device.uplink_port %}<span class="node-port" title="Порт">{{ node.device.uplink_port }}</span>{% endif %}
+    {% icon node.device.device_type.icon "node-i" %}
+    <span class="node-t">
+      <b>{{ node.device.name }}</b>
+      <span class="small">{% if node.device.ip_address %}<span class="data">{{ node.device.ip_address }}</span>{% else %}{{ node.device.device_type.name }}{% endif %}{% if node.device.department %}, {{ node.device.department.name }}{% endif %}</span>
+    </span>
+    {% asset_tag node.device "sm" %}
+  </a>
+  {% if node.children %}
+  <ul>{% for child in node.children %}{% include "inventory/_tree_node.html" with node=child %}{% endfor %}</ul>
+  {% endif %}
+</li>
