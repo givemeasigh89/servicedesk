@@ -1,11 +1,12 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load static %}
 {% block title %}{{ location.name }}{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{% url 'client_list' %}">Магазины</a><span>/</span><a href="{% url 'home' %}?client={{ location.client.pk }}">{{ location.client.name }}</a></nav>
+<nav class="crumbs"><a href="{% url 'client_list' %}">Магазины</a></nav>
 <header class="page-head">
   <div>
     <h1 class="page-title">{{ location.name }}</h1>
     {% if location.address %}<div class="muted with-icon">{% icon "pin" %}{{ location.address }}</div>{% endif %}
+    {% if loc_clients %}<div class="chips">{% for c in loc_clients %}<a class="chip" href="{% url 'home' %}?client={{ c.pk }}&location={{ location.pk }}">{{ c.name }}</a>{% endfor %}</div>{% endif %}
   </div>
   {% if perms.inventory.add_device %}<a class="btn btn-primary" href="{% url 'device_create' %}?location={{ location.pk }}">{% icon "plus" %}Добавить сюда</a>{% endif %}
 </header>
@@ -19,12 +20,50 @@
 {% endif %}
 
 <div class="tabs" role="tablist" data-tabs>
-  <button class="tab on" data-tab="devices" role="tab">{% icon "list" %}Устройства <span class="count">{{ device_count }}</span></button>
-  <button class="tab" data-tab="network" role="tab">{% icon "network" %}Схема сети</button>
+  <button class="tab on" data-tab="plan" role="tab">{% icon "map" %}План</button>
+  <button class="tab" data-tab="devices" role="tab">{% icon "list" %}Списком <span class="count">{{ device_count }}</span></button>
+  <button class="tab" data-tab="network" role="tab">{% icon "network" %}Дерево сети</button>
   {% if scrapped_count %}<a class="tab-link small" href="{% url 'home' %}?location={{ location.pk }}&status=200">{{ scrapped_count }} в 200</a>{% endif %}
 </div>
 
-<div data-panel="devices">
+<div data-panel="plan">
+  <div class="plan-bar" data-plan-bar>
+    {% csrf_token %}
+    <label class="plan-switch"><input type="checkbox" data-plan-links checked><span>Кабели</span></label>
+    <span class="plan-hint view-only muted small">Наведите на устройство — подсветится путь до роутера. Клик — карточка.</span>
+    <span class="plan-hint edit-only muted small">Тяните устройства и отделы, уголок — размер.</span>
+    <span class="plan-gap"></span>
+    {% if plan.can_edit %}
+    <button type="button" class="btn btn-sm view-only" data-plan="edit">{% icon "pencil" %}Редактировать план</button>
+    {% if plan.can_add_dep %}
+    <span class="plan-add edit-only"><input type="text" data-dep-name placeholder="Новый отдел" maxlength="100" aria-label="Название нового отдела"><button type="button" class="btn btn-sm" data-plan="add-dep">{% icon "plus" %}Отдел</button></span>
+    {% endif %}
+    <button type="button" class="btn btn-sm btn-quiet edit-only" data-plan="auto">Расставить заново</button>
+    <button type="button" class="btn btn-sm edit-only" data-plan="cancel">Отмена</button>
+    <button type="button" class="btn btn-sm btn-primary edit-only" data-plan="save" disabled>Сохранить</button>
+    {% endif %}
+  </div>
+  {% if plan.deps or plan.devices %}
+  <div class="plan" id="plan">
+    <svg class="plan-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="План {{ location.name }}"></svg>
+    <div class="plan-card" hidden></div>
+    <div class="plan-toast" hidden role="status"></div>
+  </div>
+  <div class="plan-legend small muted">
+    <span><i class="lg-net"></i>Роутер, свитч</span>
+    <span><i class="lg-dev"></i>Устройство</span>
+    <span><i class="lg-dot" style="background:#e0782a"></i>В ремонте</span>
+    <span><i class="lg-dot" style="background:#97a6aa"></i>Резерв</span>
+    <span><span class="asset sm">K-0101</span> внутр. номер</span>
+  </div>
+  <div class="plan-nets" data-plan-nets hidden></div>
+  {{ plan|json_script:"plan-data" }}
+  {% else %}
+  <div class="empty">План пуст: в локации нет ни отделов, ни устройств.{% if plan.can_add_dep %} Нажмите «Редактировать план» → добавьте отдел.{% else %} Отделы добавляются в админке.{% endif %}</div>
+  {% endif %}
+</div>
+
+<div data-panel="devices" hidden>
   {% for dep, devices in groups %}
   <section class="dep">
     <div class="dep-head">
@@ -62,3 +101,4 @@
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/plan.js' %}?v=6" defer></script>{% endblock %}

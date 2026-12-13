@@ -11,7 +11,7 @@ class Command(BaseCommand):
         t = {x.name: x for x in DeviceType.objects.all()}
         client, _ = Client.objects.get_or_create(name="Демо-Маркет", defaults={"contact": "Иван, +7 900 000-00-00"})
         loc, _ = Location.objects.get_or_create(
-            client=client, name="Магазин на Ленина",
+            name="Магазин на Ленина",
             defaults={"address": "г. Пример, ул. Ленина, 10", "internet_provider": "Ростелеком, л/с 123456",
                       "notes": "Серверный шкаф — в подсобке за молочкой."})
         deps = {}
@@ -20,7 +20,8 @@ class Command(BaseCommand):
 
         def dev(name, typ, dep, **kw):
             d, _ = Device.objects.get_or_create(location=loc, name=name,
-                                                defaults={"device_type": t[typ], "department": deps.get(dep), **kw})
+                                                defaults={"device_type": t[typ], "department": deps.get(dep),
+                                                          "client": client, **kw})
             return d
 
         router = dev("Роутер", "Роутер", "Подсобка", model="MikroTik hAP ax2", ip_address="192.168.1.1")
@@ -37,7 +38,7 @@ class Command(BaseCommand):
             teamviewer_id="1 234 567 890", uplink=sw, uplink_port="8")
         dev("ТСД 1", "ТСД", "Молочка", model="Urovo DT40")
 
-        loc2, _ = Location.objects.get_or_create(client=client, name="Магазин на Мира",
+        loc2, _ = Location.objects.get_or_create(name="Магазин на Мира",
                                                  defaults={"address": "г. Пример, пр. Мира, 5"})
         for i, name in enumerate(["Кассовая зона", "Мясо"]):
             Department.objects.get_or_create(location=loc2, name=name, defaults={"sort": i})

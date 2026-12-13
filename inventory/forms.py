@@ -1,46 +1,18 @@
 from django import forms
 
-from .models import Client, Department, Device, DevicePhoto, DeviceType, Location
-
-
-def client_location_map():
-    """{client_id: [[location_id, "Название · адрес"], ...]} — для JS-фильтра локаций по клиенту."""
-    data = {}
-    for loc in Location.objects.select_related("client").order_by("name"):
-        label = loc.name + (f", {loc.address}" if loc.address else "")
-        data.setdefault(str(loc.client_id), []).append([loc.pk, label])
-    return data
+from .models import Department, Device, DevicePhoto, DeviceType, Location
 
 
 class PlaceMixin:
-    """Клиент → локация → отдел (+ подключение). Клиент — только для выбора, в БД не пишется."""
+    """Локация → отдел (+ подключение). Отделы подгружаются по выбранной локации."""
 
     def _setup_place(self, location_id):
-        self.fields["client"] = forms.ModelChoiceField(
-            Client.objects.all(), label="Клиент", empty_label="— выберите клиента —")
-        self.order_fields(["client"] + [f for f in self.fields if f != "client"])
-        self.loc_map = client_location_map()
-
-        loc = Location.objects.filter(pk=location_id).first() if location_id else None
-        client_id = self.data.get("client") or (loc.client_id if loc else None)
-        if client_id and not self.is_bound:
-            self.initial["client"] = client_id
         self.fields["location"].queryset = Location.objects.all()
-        self.fields["location"].empty_label = "— выберите локацию —"
-        if client_id:
-            self.fields["location"].choices = [("", "— выберите локацию —")] + self.loc_map.get(str(client_id), [])
-        else:
-            self.fields["location"].choices = [("", "— сначала клиент —")]
+        self.fields["location"].empty_label = "— выберите магазин —"
         self.fields["department"].queryset = (
             Department.objects.filter(location_id=location_id) if location_id else Department.objects.none())
         self.fields["department"].empty_label = "— без отдела —"
         self.fields["department"].required = False
-
-    def _clean_place(self, cleaned):
-        client, loc = cleaned.get("client"), cleaned.get("location")
-        if client and loc and loc.client_id != client.pk:
-            self.add_error("location", "Эта локация принадлежит другому клиенту.")
-        return cleaned
 
 
 def _location_id(form, instance_loc=None):
@@ -57,10 +29,11 @@ class DeviceForm(PlaceMixin, forms.ModelForm):
     class Meta:
         model = Device
         fields = [
-            "location", "department", "device_type", "number", "name", "status",
+            "client", "location", "department", "device_type", "number", "name", "status",
             "model", "serial_number",
-            "ip_address", "mac_address", "anydesk_id", "teamviewer_id", "uplink", "uplink_port",
-            "frontol_version", "frontol_license", "kkt_reg_number", "fn_number", "fn_expiry",
+            "ip_address", "ip_mode", "gateway", "mac_address", "anydesk_id", "teamviewer_id", "uplink", "uplink_port", "is_foreign",
+            "subnet", "external_address", "access_login", "access_password",
+            "frontol_version", "frontol_build", "frontol_license", "kkt_reg_number", "fn_number", "fn_expiry",
             "has_acquiring", "acquiring_bank", "terminal_id",
             "notes",
         ]
@@ -68,15 +41,24 @@ class DeviceForm(PlaceMixin, forms.ModelForm):
             "fn_expiry": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "notes": forms.Textarea(attrs={"rows": 3}),
             "number": forms.TextInput(attrs={"autocomplete": "off", "class": "tag-input"}),
+            "name": forms.TextInput(attrs={"autocomplete": "off"}),
+            "subnet": forms.TextInput(attrs={"placeholder": "192.168.1.0/24", "autocomplete": "off"}),
+            "access_login": forms.TextInput(attrs={"autocomplete": "off"}),
+            "external_address": forms.TextInput(attrs={"autocomplete": "off", "placeholder": "1.2.3.4 или 1.2.3.4:8080"}),
+            "gateway": forms.TextInput(attrs={"autocomplete": "off", "placeholder": "авто от роутера"}),
+            # render_value: при редактировании пароль не стирается
+            "access_password": forms.PasswordInput(render_value=True, attrs={"autocomplete": "new-password", "data-reveal": "1"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         loc_id = _location_id(self, self.instance.location_id if self.instance.pk else None)
         self._setup_place(loc_id)
+        self.fields["client"].empty_label = "— без клиента —"
+        self.fields["ip_mode"].choices = [("", "— не указан —")] + list(Device.IpMode.choices)
 
         self.type_flags = {
-            str(t.pk): {"cash": t.is_cash, "network": t.is_network, "prefix": t.number_prefix}
+            str(t.pk): {"cash": t.is_cash, "network": t.is_network, "prefix": t.number_prefix, "name": t.name}
             for t in DeviceType.objects.all()
         }
         uplinks = Device.objects.filter(location_id=loc_id, device_type__is_network=True).select_related(
@@ -88,9 +70,6 @@ class DeviceForm(PlaceMixin, forms.ModelForm):
         self.fields["uplink"].empty_label = "— не указано —"
         self.fields["device_type"].empty_label = "— выберите вид —"
 
-    def clean(self):
-        return self._clean_place(super().clean())
-
 
 class MoveForm(PlaceMixin, forms.Form):
     location = forms.ModelChoiceField(Location.objects.all(), label="Новая локация")
@@ -101,9 +80,6 @@ class MoveForm(PlaceMixin, forms.Form):
     def __init__(self, *args, device=None, **kwargs):
         super().__init__(*args, **kwargs)
         self._setup_place(_location_id(self, device.location_id if device else None))
-
-    def clean(self):
-        return self._clean_place(super().clean())
 
 
 class ScrapForm(forms.Form):

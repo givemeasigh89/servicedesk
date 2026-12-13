@@ -61,7 +61,8 @@
       show(t.dataset.tab);
       history.replaceState(null, "", "#" + t.dataset.tab);
     });
-    if (location.hash === "#network") show("network");
+    const want = location.hash.slice(1);
+    if (want && $(`.tab[data-tab="${want}"]`, tabs)) show(want);
   });
 
   // ---------- Клиент → магазин → отдел (+ подключение) ----------
@@ -74,14 +75,8 @@
     if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
   };
   $$("form[data-place]").forEach(f => {
-    const map = JSON.parse($("#loc-map").textContent);
-    const client = $('[name="client"]', f), loc = $('[name="location"]', f);
+    const loc = $('[name="location"]', f);
     const dep = $('[name="department"]', f), up = $('[name="uplink"]', f);
-    client.addEventListener("change", () => {
-      fill(loc, map[client.value] || [], client.value ? "— выберите магазин —" : "— сначала клиент —");
-      if ((map[client.value] || []).length === 1) loc.value = map[client.value][0][0];
-      loc.dispatchEvent(new Event("change"));
-    });
     loc.addEventListener("change", () => {
       if (!loc.value) { fill(dep, [], "— без отдела —"); fill(up, [], "— не указано —"); return; }
       let url = f.dataset.api.replace("/0/", `/${loc.value}/`);
@@ -122,15 +117,98 @@
         const b = document.createElement("button");
         b.type = "button"; b.className = "linkish";
         b.textContent = `Взять свободный ${d.next}`;
-        b.onclick = () => { num.value = d.next; hint.hidden = true; };
+        b.onclick = () => { num.value = d.next; hint.hidden = true; syncName(); };
         hint.append(b); hint.hidden = false;
       });
     };
-    type.addEventListener("change", () => { toggleCash(); suggest(); });
-    num.addEventListener("input", () => { if (num.value) hint.hidden = true; });
+    // Название по умолчанию: «Вид Номер». Пока техник не ввёл своё — подставляем само.
+    const nameIn = $('[name="name"]', dform);
+    const compose = () => [(flags[type.value] || {}).name, num.value.trim()].filter(Boolean).join(" ");
+    let autoName = !nameIn.value || nameIn.value === compose();
+    const syncName = () => {
+      nameIn.placeholder = compose() || "Соберётся из вида и номера";
+      if (autoName) nameIn.value = compose();
+    };
+    nameIn.addEventListener("input", () => { autoName = !nameIn.value || nameIn.value === compose(); });
+
+    type.addEventListener("change", () => { toggleCash(); suggest(); syncName(); });
+    num.addEventListener("input", () => { if (num.value) hint.hidden = true; syncName(); });
     acq.addEventListener("change", () => { toggleAcq(); toggleCash(); });
-    toggleCash(); toggleAcq(); suggest();
+    // Подсеть: поле видно у сетевых устройств; под IP — подсказка, в какой сети устройство.
+    const toggleSubnet = () => {
+      ["subnet", "external_address"].forEach(f => {
+        $(`[data-field="${f}"]`, dform).hidden = !((flags[type.value] || {}).network || $(`[name="${f}"]`, dform).value);
+      });
+    };
+    type.addEventListener("change", toggleSubnet);
+    const ipIn = $('[name="ip_address"]', dform), upSel = $('[name="uplink"]', dform), locSel = $('[name="location"]', dform);
+    const netHint = $("#net-hint");
+    let nets = {}, gws = {}, routers = [];
+    const gwIn = $('[name="gateway"]', dform);
+    // Шлюз пустой — на сохранении подставится IP роутера; показываем какой именно
+    const showGw = () => {
+      if (!gwIn) return;
+      let gw = gws[upSel.value];
+      if (!upSel.value) {
+        const ip = ipIn.value.trim(), hit = routers.filter(r => ip && inNet(ip, r.net)), own = routers.filter(r => !r.foreign);
+        gw = (hit.length === 1 ? hit[0] : own.length === 1 ? own[0] : {}).ip;
+      }
+      gwIn.placeholder = gw ? "авто: " + gw : "авто от роутера";
+    };
+    const inNet = (ip, cidr) => {
+      const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/.exec(cidr || ""), p = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip || "");
+      if (!m || !p) return null;
+      const n = a => ((+a[1] << 24) | (+a[2] << 16) | (+a[3] << 8) | +a[4]) >>> 0;
+      const mask = +m[5] ? (~0 << (32 - +m[5])) >>> 0 : 0;
+      return ((n(p) & mask) >>> 0) === ((n(m) & mask) >>> 0);
+    };
+    const showNet = () => {
+      showGw();
+      const net = nets[upSel.value];
+      if (!net) { netHint.hidden = true; return; }
+      const own = $('[name="subnet"]', dform).value.trim();
+      const ok = inNet(ipIn.value.trim(), net) || (own && inNet(ipIn.value.trim(), own.includes("/") ? own : own + "/24"));
+      netHint.innerHTML = "";
+      netHint.append(`Сеть: ${net} — IP должен быть из неё. `);
+      if (ipIn.value.trim() && ok === false) {
+        const w = document.createElement("b"); w.className = "warn-text"; w.textContent = "Этот IP не из сети."; netHint.append(w);
+      }
+      netHint.hidden = false;
+    };
+    const loadNets = () => {
+      if (!locSel.value) { nets = {}; showNet(); return; }
+      let url = dform.dataset.api.replace("/0/", `/${locSel.value}/`);
+      if (dform.dataset.exclude) url += "?exclude=" + dform.dataset.exclude;
+      fetch(url).then(r => r.json()).then(d => {
+        nets = Object.fromEntries(d.uplinks.map(u => [u.id, u.net]));
+        gws = Object.fromEntries(d.uplinks.map(u => [u.id, u.gw]));
+        routers = d.routers || [];
+        showNet();
+      });
+    };
+    locSel.addEventListener("change", loadNets);
+    upSel.addEventListener("change", showNet);
+    ipIn.addEventListener("input", showNet);
+    toggleSubnet(); loadNets();
+
+    toggleCash(); toggleAcq(); suggest(); syncName();
   }
+
+  // ---------- Пароли: показать / скрыть ----------
+  $$("input[data-reveal]").forEach(inp => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "linkish small reveal-btn"; b.textContent = "показать";
+    b.onclick = () => { const show = inp.type === "password"; inp.type = show ? "text" : "password"; b.textContent = show ? "скрыть" : "показать"; };
+    inp.after(b);
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-reveal-secret]");
+    if (!b) return;
+    const s = b.previousElementSibling;
+    const hidden = s.textContent.startsWith("•");
+    s.textContent = hidden ? s.dataset.secret : "••••••••";
+    b.textContent = hidden ? "скрыть" : "показать";
+  });
 
   // ---------- Загрузка фото: показать имя файла ----------
   $$(".upload-pick input[type=file]").forEach(inp => inp.addEventListener("change", () => {

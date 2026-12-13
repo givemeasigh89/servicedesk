@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Админка{% endblock %}
+{% block content %}
+<h1 class="page-title">Админка</h1>
+<p class="muted">Вы вошли как <b>{{ user.get_full_name|default:user.username }}</b>.</p>
+
+<form method="post" class="form" style="max-width: 520px">
+  {% csrf_token %}
+  <fieldset class="panel">
+    <legend>Сменить пароль</legend>
+    {% include "inventory/_field.html" with field=form.old_password %}
+    {% include "inventory/_field.html" with field=form.new_password1 %}
+    {% include "inventory/_field.html" with field=form.new_password2 %}
+  </fieldset>
+  <div class="form-bar"><button class="btn btn-primary" type="submit">Сохранить пароль</button></div>
+</form>
+{% endblock %}

@@ -6,11 +6,11 @@
   </span>
   {% if show_location %}
   <span class="row-loc small">
-    <span>{{ d.location.client.name }}, {{ d.location.name }}</span>
-    {% if d.department %}<span class="muted">{{ d.department.name }}</span>{% endif %}
+    <span>{{ d.location.name }}{% if d.department %}<span class="muted">, {{ d.department.name }}</span>{% endif %}</span>
+    {% if d.client %}<span class="muted">{{ d.client.name }}</span>{% endif %}
   </span>
-  {% elif d.department and not hide_department %}
-  <span class="row-loc small muted">{{ d.department.name }}</span>
+  {% elif d.client or d.department and not hide_department %}
+  <span class="row-loc small muted">{% if d.client %}<span>{{ d.client.name }}</span>{% endif %}{% if d.department and not hide_department %}<span>{{ d.department.name }}</span>{% endif %}</span>
   {% else %}<span class="row-loc"></span>
   {% endif %}
   <span class="row-net small">

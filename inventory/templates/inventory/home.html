@@ -16,7 +16,7 @@
     </select>
     <select name="location" data-autosubmit data-reset="department" aria-label="Локация">
       <option value="">Все магазины</option>
-      {% for l in locations %}<option value="{{ l.pk }}" {% if f.location == l.pk|stringformat:"s" %}selected{% endif %}>{% if not f.client %}{{ l.client.name }}: {% endif %}{{ l.name }}</option>{% endfor %}
+      {% for l in locations %}<option value="{{ l.pk }}" {% if f.location == l.pk|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
     </select>
     {% if departments %}
     <select name="department" data-autosubmit aria-label="Отдел">

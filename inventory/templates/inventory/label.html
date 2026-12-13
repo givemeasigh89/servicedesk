@@ -18,7 +18,7 @@
   <div>
     {% if device.number %}<div class="num">{{ device.number }}</div>{% endif %}
     <span><b>{{ device.name }}</b></span>
-    <span>{{ device.location.client.name }}, {{ device.location.name }}</span>
+    <span>{% if device.client %}{{ device.client.name }}, {% endif %}{{ device.location.name }}</span>
     {% if device.department %}<span>{{ device.department.name }}</span>{% endif %}
     {% if device.serial_number %}<span>S/N {{ device.serial_number }}</span>{% endif %}
   </div>

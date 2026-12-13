@@ -80,9 +80,7 @@ DATABASES = {
     }
 }
 
-AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 6}},
-]
+AUTH_PASSWORD_VALIDATORS = []  # пароль любой сложности — решают сами пользователи
 
 LANGUAGE_CODE = "ru"
 TIME_ZONE = "Europe/Moscow"

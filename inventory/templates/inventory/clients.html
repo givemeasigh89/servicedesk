@@ -2,23 +2,19 @@
 {% block title %}Магазины{% endblock %}
 {% block content %}
 <h1 class="page-title">Магазины</h1>
-{% for c in clients %}
+{% if locations %}
 <section class="panel">
-  <div class="panel-head">
-    <h2>{{ c.name }}</h2>
-    <span class="muted small">{{ c.n_dev }} устр.{% if c.contact %}, {{ c.contact }}{% endif %}</span>
-  </div>
   <div class="list">
-    {% for l in c.locations.all %}
+    {% for l in locations %}
     <a class="list-item" href="{{ l.get_absolute_url }}">
-      <span><b>{{ l.name }}</b>{% if l.address %}<span class="muted small block">{{ l.address }}</span>{% endif %}</span>
+      <span><b>{{ l.name }}</b>{% if l.address %}<span class="muted small block">{{ l.address }}</span>{% endif %}
+        {% if l.clients %}<span class="chips">{% for name, n in l.clients %}<span class="chip">{{ name }} <span class="muted">{{ n }}</span></span>{% endfor %}</span>{% endif %}</span>
       <span class="muted small">{{ l.n }} устр.</span>
     </a>
-    {% empty %}<div class="empty">Магазинов нет.</div>
     {% endfor %}
   </div>
 </section>
-{% empty %}
-<div class="empty">Клиентов пока нет.{% if user.is_staff %} <a href="{% url 'admin:inventory_client_add' %}">Добавить в админке</a>{% endif %}</div>
-{% endfor %}
+{% else %}
+<div class="empty">Магазинов пока нет.{% if user.is_staff %} <a href="{% url 'admin:inventory_location_add' %}">Добавить в админке</a>{% endif %}</div>
+{% endif %}
 {% endblock %}

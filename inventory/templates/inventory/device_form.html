@@ -34,7 +34,11 @@
     <legend>Сеть и удалённый доступ</legend>
     <div class="grid">
       {% include "inventory/_field.html" with field=form.ip_address %}
+      {% include "inventory/_field.html" with field=form.ip_mode %}
+      {% include "inventory/_field.html" with field=form.gateway %}
       {% include "inventory/_field.html" with field=form.mac_address %}
+    </div>
+    <div class="grid">
       {% include "inventory/_field.html" with field=form.anydesk_id %}
       {% include "inventory/_field.html" with field=form.teamviewer_id %}
     </div>
@@ -42,12 +46,21 @@
       {% include "inventory/_field.html" with field=form.uplink %}
       {% include "inventory/_field.html" with field=form.uplink_port %}
     </div>
+    <div class="hint" id="net-hint" hidden></div>
+    {% include "inventory/_field.html" with field=form.is_foreign %}
+    <div class="grid">
+      {% include "inventory/_field.html" with field=form.subnet %}
+      {% include "inventory/_field.html" with field=form.external_address %}
+      {% include "inventory/_field.html" with field=form.access_login %}
+      {% include "inventory/_field.html" with field=form.access_password %}
+    </div>
   </fieldset>
 
   <fieldset class="panel" id="cash-section">
     <legend>Касса и эквайринг</legend>
     <div class="grid">
       {% include "inventory/_field.html" with field=form.frontol_version %}
+      {% include "inventory/_field.html" with field=form.frontol_build %}
       {% include "inventory/_field.html" with field=form.frontol_license %}
     </div>
     <div class="grid">

@@ -9,13 +9,6 @@ admin.site.index_title = "Справочники и пользователи"
 admin.site.site_url = "/"
 
 
-class LocationInline(admin.TabularInline):
-    model = Location
-    fields = ("name", "address", "contact")
-    extra = 0
-    show_change_link = True
-
-
 class DepartmentInline(admin.TabularInline):
     model = Department
     fields = ("name", "sort")
@@ -31,27 +24,25 @@ class PhotoInline(admin.TabularInline):
 
 @admin.register(Client)
 class ClientAdmin(SimpleHistoryAdmin):
-    list_display = ("name", "contact", "location_count")
+    list_display = ("name", "contact", "device_count")
     search_fields = ("name",)
-    inlines = [LocationInline]
 
-    @admin.display(description="Локаций")
-    def location_count(self, obj):
-        return obj.locations.count()
+    @admin.display(description="Устройств")
+    def device_count(self, obj):
+        return obj.devices.count()
 
 
 @admin.register(Location)
 class LocationAdmin(SimpleHistoryAdmin):
-    list_display = ("name", "client", "address", "internet_provider")
-    list_filter = ("client",)
-    search_fields = ("name", "address", "client__name")
+    list_display = ("name", "address", "internet_provider")
+    search_fields = ("name", "address")
     inlines = [DepartmentInline]
 
 
 @admin.register(Department)
 class DepartmentAdmin(SimpleHistoryAdmin):
     list_display = ("name", "location", "sort")
-    list_filter = ("location__client", "location")
+    list_filter = ("location",)
     search_fields = ("name", "location__name")
 
 
@@ -68,9 +59,9 @@ class BankAdmin(admin.ModelAdmin):
 
 @admin.register(Device)
 class DeviceAdmin(SimpleHistoryAdmin):
-    list_display = ("number", "name", "device_type", "location", "department", "status", "ip_address", "updated_at")
+    list_display = ("number", "name", "client", "device_type", "location", "department", "status", "ip_address", "updated_at")
     list_display_links = ("number", "name")
-    list_filter = ("status", "device_type", "location__client", "location")
+    list_filter = ("status", "client", "device_type", "location")
     search_fields = ("number", "name", "model", "serial_number", "ip_address", "mac_address",
                      "anydesk_id", "teamviewer_id", "fn_number", "kkt_reg_number", "frontol_license")
     raw_id_fields = ("uplink",)

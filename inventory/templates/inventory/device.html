@@ -2,7 +2,6 @@
 {% block title %}{% if device.number %}{{ device.number }} {% endif %}{{ device.name }}{% endblock %}
 {% block content %}
 <nav class="crumbs">
-  <a href="{% url 'home' %}?client={{ device.location.client.pk }}">{{ device.location.client.name }}</a><span>/</span>
   <a href="{{ device.location.get_absolute_url }}">{{ device.location.name }}</a>
   {% if device.department %}<span>/</span><a href="{% url 'home' %}?location={{ device.location.pk }}&department={{ device.department.pk }}">{{ device.department.name }}</a>{% endif %}
 </nav>
@@ -13,7 +12,7 @@
     <div>
       <h1 class="page-title">{{ device.name }}</h1>
       <div class="muted with-icon">{% icon device.device_type.icon %}{{ device.device_type.name }}{% if device.model %}, {{ device.model }}{% endif %}
-        <span class="status s-{{ device.status }}">{{ device.get_status_display }}</span></div>
+        <span class="status s-{{ device.status }}">{{ device.get_status_display }}</span>{% if device.is_foreign %} <span class="status s-foreign">чужое</span>{% endif %}</div>
     </div>
   </div>
   <div class="actions">
@@ -22,7 +21,6 @@
     <a class="btn" href="{% url 'device_move' device.pk %}">{% icon "move" %}Переместить</a>
     {% endif %}
     {% if perms.inventory.add_device %}<a class="btn" href="{% url 'device_create' %}?copy={{ device.pk }}" title="Создать устройство с такими же параметрами">{% icon "copy" %}Копия</a>{% endif %}
-    <a class="btn" href="{% url 'device_label' device.pk %}" target="_blank">{% icon "qr" %}Наклейка</a>
     {% if perms.inventory.change_device and device.status != "200" %}
     <details class="danger-pop">
       <summary class="btn btn-danger-quiet">{% icon "archive" %}В 200</summary>
@@ -43,7 +41,8 @@
       <h2 class="panel-title">Основное</h2>
       <dl class="props">
         <dt>Внутр. номер</dt><dd>{% if device.number %}<span class="data copy" data-copy="{{ device.number }}">{{ device.number }}</span>{% else %}—{% endif %}</dd>
-        <dt>Магазин</dt><dd><a href="{{ device.location.get_absolute_url }}">{{ device.location.client.name }}, {{ device.location.name }}</a>{% if device.location.address %}<span class="muted small block">{{ device.location.address }}</span>{% endif %}</dd>
+        <dt>Клиент</dt><dd>{% if device.client %}<a href="{% url 'home' %}?client={{ device.client.pk }}">{{ device.client.name }}</a>{% else %}—{% endif %}</dd>
+        <dt>Магазин</dt><dd><a href="{{ device.location.get_absolute_url }}">{{ device.location.full_name }}</a>{% if device.location.address %}<span class="muted small block">{{ device.location.address }}</span>{% endif %}</dd>
         <dt>Отдел</dt><dd>{{ device.department.name|default:"—" }}</dd>
         <dt>Модель</dt><dd>{{ device.model|default:"—" }}</dd>
         <dt>Серийный №</dt><dd>{% if device.serial_number %}<span class="data copy" data-copy="{{ device.serial_number }}">{{ device.serial_number }}</span>{% else %}—{% endif %}</dd>
@@ -52,12 +51,25 @@
 
     <section class="panel">
       <h2 class="panel-title">Сеть и удалённый доступ</h2>
+      {% if conflicts %}<div class="conflicts">{% for text, other in conflicts %}<div>⚠ {{ text }}{% if other %} <a href="{{ other.get_absolute_url }}">{{ other.name }}</a> <span class="muted small">({{ other.location.name }})</span>{% endif %}</div>{% endfor %}</div>{% endif %}
       <dl class="props">
-        <dt>IP</dt><dd>{% if device.ip_address %}<span class="data copy" data-copy="{{ device.ip_address }}">{{ device.ip_address }}</span>{% else %}—{% endif %}</dd>
+        <dt>IP</dt><dd>{% if device.ip_address %}<span class="data copy" data-copy="{{ device.ip_address }}">{{ device.ip_address }}</span>{% if device.ip_mode %} <span class="ip-mode ip-{{ device.ip_mode }}">{{ device.get_ip_mode_display }}</span>{% endif %}{% if ip_ok is False %} <span class="status s-repair" title="Подключено к сети {{ network }}">не из сети {{ network }}</span>{% endif %}{% else %}—{% endif %}</dd>
+        {% if device.gateway %}<dt>Шлюз</dt><dd><span class="data copy" data-copy="{{ device.gateway }}">{{ device.gateway }}</span></dd>{% endif %}
+        {% if device.subnet %}<dt>Раздаёт сеть</dt><dd><span class="data copy" data-copy="{{ device.subnet }}">{{ device.subnet }}</span></dd>{% endif %}
+        {% if device.external_address %}<dt>Внешний адрес</dt><dd><span class="data copy" data-copy="{{ device.external_address }}">{{ device.external_address }}</span> <a class="small with-icon" href="{{ device.external_url }}" target="_blank" rel="noopener noreferrer">{% icon "link" %}открыть</a></dd>{% endif %}
+        {% if network %}<dt>Сеть</dt><dd class="data">{{ network }}</dd>{% endif %}
+        {% if device.access_login or device.access_password %}
+        <dt>Логин</dt><dd>{% if device.access_login %}<span class="data copy" data-copy="{{ device.access_login }}">{{ device.access_login }}</span>{% else %}—{% endif %}</dd>
+        <dt>Пароль</dt><dd>{% if device.access_password %}<span class="data copy secret" data-copy="{{ device.access_password }}" data-secret="{{ device.access_password }}">••••••••</span> <button type="button" class="linkish small" data-reveal-secret>показать</button>{% else %}—{% endif %}</dd>
+        {% endif %}
         <dt>MAC</dt><dd>{% if device.mac_address %}<span class="data copy" data-copy="{{ device.mac_address }}">{{ device.mac_address }}</span>{% else %}—{% endif %}</dd>
-        <dt>AnyDesk</dt><dd>{% if device.anydesk_id %}<span class="data copy" data-copy="{{ device.anydesk_id }}">{{ device.anydesk_id }}</span> <a class="small with-icon" href="anydesk:{{ device.anydesk_id|cut:' ' }}">{% icon "link" %}подключиться</a>{% else %}—{% endif %}</dd>
+        <dt>AnyDesk</dt><dd>{% if device.anydesk_id %}<span class="data copy" data-copy="{{ device.anydesk_id }}">{{ device.anydesk_id }}</span>{% else %}—{% endif %}</dd>
         <dt>TeamViewer</dt><dd>{% if device.teamviewer_id %}<span class="data copy" data-copy="{{ device.teamviewer_id }}">{{ device.teamviewer_id }}</span>{% else %}—{% endif %}</dd>
         <dt>Подключено к</dt><dd>{% if device.uplink %}<a href="{{ device.uplink.get_absolute_url }}">{{ device.uplink.name }}</a>{% if device.uplink_port %}, порт {{ device.uplink_port }}{% endif %}{% else %}—{% endif %}</dd>
+        {% if chain|length > 1 or chain and chain.0.0.device_type.is_network %}
+        <dt>Путь до интернета</dt>
+        <dd><ol class="chain">{% for d, port in chain %}<li><a href="{{ d.get_absolute_url }}">{{ d.name }}</a>{% if port %} <span class="muted small">порт {{ port }}</span>{% endif %}{% if d.is_foreign %} <span class="status s-foreign">чужое</span>{% endif %}</li>{% endfor %}<li class="chain-inet">{% icon "globe" %}Интернет</li></ol></dd>
+        {% endif %}
         {% if downlinks %}
         <dt>Подключены сюда</dt>
         <dd><ul class="plain">{% for d in downlinks %}<li><a href="{{ d.get_absolute_url }}">{{ d.name }}</a>{% if d.uplink_port %} <span class="muted small">порт {{ d.uplink_port }}</span>{% endif %}</li>{% endfor %}</ul></dd>
@@ -69,7 +81,7 @@
     <section class="panel">
       <h2 class="panel-title">Касса</h2>
       <dl class="props">
-        <dt>Frontol</dt><dd>{{ device.get_frontol_version_display }}{% if device.frontol_license %}, лицензия <span class="data copy" data-copy="{{ device.frontol_license }}">{{ device.frontol_license }}</span>{% endif %}</dd>
+        <dt>Frontol</dt><dd>{% if device.frontol_build %}Frontol {{ device.frontol_build }}{% else %}{{ device.get_frontol_version_display }}{% endif %}{% if device.frontol_license %}, лицензия <span class="data copy" data-copy="{{ device.frontol_license }}">{{ device.frontol_license }}</span>{% endif %}</dd>
         <dt>Рег. № ККТ</dt><dd>{% if device.kkt_reg_number %}<span class="data copy" data-copy="{{ device.kkt_reg_number }}">{{ device.kkt_reg_number }}</span>{% else %}—{% endif %}</dd>
         <dt>Номер ФН</dt><dd>{% if device.fn_number %}<span class="data copy" data-copy="{{ device.fn_number }}">{{ device.fn_number }}</span>{% else %}—{% endif %}{% if device.fn_expiry %} <span class="muted small">до {{ device.fn_expiry|date:"d.m.Y" }}</span>{% endif %}</dd>
         <dt>Эквайринг</dt><dd>{% if device.has_acquiring %}{{ device.acquiring_bank.name|default:"банк не указан" }}{% if device.terminal_id %}, TID <span class="data copy" data-copy="{{ device.terminal_id }}">{{ device.terminal_id }}</span>{% endif %}{% else %}нет{% endif %}</dd>

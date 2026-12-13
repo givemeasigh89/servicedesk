@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -11,9 +12,11 @@ import qrcode.image.svg
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.db import transaction
 from django.db.models import Case, Count, ForeignKey, IntegerField, Prefetch, Q, Value, When
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -22,8 +25,8 @@ from .models import Client, Department, Device, DeviceType, Location, number_key
 
 SEARCH_FIELDS = [
     "number", "name", "model", "serial_number", "ip_address", "mac_address", "anydesk_id", "teamviewer_id",
-    "frontol_license", "kkt_reg_number", "fn_number", "terminal_id", "notes",
-    "location__name", "location__address", "location__client__name", "department__name",
+    "frontol_build", "frontol_license", "kkt_reg_number", "fn_number", "terminal_id", "notes",
+    "location__name", "location__address", "client__name", "department__name",
     "device_type__name", "acquiring_bank__name",
 ]
 SCRAPPED = Device.Status.SCRAPPED
@@ -31,7 +34,7 @@ SCRAPPED = Device.Status.SCRAPPED
 
 def _device_qs():
     return Device.objects.select_related(
-        "location", "location__client", "department", "device_type", "acquiring_bank", "uplink")
+        "client", "location", "department", "device_type", "acquiring_bank", "uplink")
 
 
 def _word_q(word):
@@ -55,14 +58,14 @@ def home(request):
         devices = devices.filter(reduce(and_, [_word_q(w) for w in q.split()]))
         # Точное совпадение по внутреннему номеру — первым.
         key = number_key(q)
-        order = ["location__client__name", "location__name", "name"]
+        order = ["location__name", "client__name", "name"]
         if key:
             devices = devices.annotate(rank=Case(
                 When(number_key=key, then=Value(0)), default=Value(1), output_field=IntegerField()))
             order.insert(0, "rank")
         devices = devices.order_by(*order)
     if f["client"]:
-        devices = devices.filter(location__client_id=f["client"])
+        devices = devices.filter(client_id=f["client"])
     if f["location"]:
         devices = devices.filter(location_id=f["location"])
     if f["department"]:
@@ -87,8 +90,8 @@ def home(request):
     ctx = {
         "q": q, "f": f, "filtered": filtered, "hidden_scrapped": hidden_scrapped,
         "clients": Client.objects.all(),
-        "locations": Location.objects.select_related("client").filter(
-            client_id=f["client"]) if f["client"] else Location.objects.select_related("client"),
+        "locations": Location.objects.filter(devices__client_id=f["client"]).distinct()
+        if f["client"] else Location.objects.all(),
         "departments": Department.objects.filter(location_id=f["location"]) if f["location"] else [],
         "types": DeviceType.objects.all(),
         "statuses": Device.Status.choices,
@@ -99,7 +102,8 @@ def home(request):
     else:
         ctx["recent"] = _device_qs().order_by("-updated_at")[:10]
         ctx["client_cards"] = Client.objects.annotate(
-            n_loc=Count("locations", distinct=True), n_dev=Count("locations__devices"))
+            n_loc=Count("devices__location", distinct=True, filter=~Q(devices__status=SCRAPPED)),
+            n_dev=Count("devices", filter=~Q(devices__status=SCRAPPED)))
     if request.headers.get("X-Partial"):
         return render(request, "inventory/_results.html", ctx)
     return render(request, "inventory/home.html", ctx)
@@ -109,11 +113,17 @@ def home(request):
 
 @login_required
 def client_list(request):
-    clients = Client.objects.prefetch_related(
-        Prefetch("locations", queryset=Location.objects.annotate(
-            n=Count("devices", filter=~Q(devices__status=SCRAPPED))))
-    ).annotate(n_dev=Count("locations__devices", filter=~Q(locations__devices__status=SCRAPPED)))
-    return render(request, "inventory/clients.html", {"clients": clients})
+    """Магазины и какие клиенты в них стоят."""
+    alive = ~Q(devices__status=SCRAPPED)
+    locations = Location.objects.annotate(n=Count("devices", filter=alive)).order_by("name")
+    pairs = (Device.objects.exclude(status=SCRAPPED).values_list("location_id", "client__name")
+             .annotate(c=Count("id")).order_by("client__name"))
+    clients_at = {}
+    for loc_id, cname, c in pairs:
+        clients_at.setdefault(loc_id, []).append((cname or "без клиента", c))
+    for loc in locations:
+        loc.clients = clients_at.get(loc.pk, [])
+    return render(request, "inventory/clients.html", {"locations": locations})
 
 
 def _network_tree(devices):
@@ -140,7 +150,7 @@ def _network_tree(devices):
 
 @login_required
 def location_detail(request, pk):
-    location = get_object_or_404(Location.objects.select_related("client"), pk=pk)
+    location = get_object_or_404(Location, pk=pk)
     all_devices = list(_device_qs().filter(location=location))
     devices = [d for d in all_devices if d.status != SCRAPPED]
     groups = [(dep, [d for d in devices if d.department_id == dep.pk]) for dep in location.departments.all()]
@@ -151,7 +161,115 @@ def location_detail(request, pk):
     return render(request, "inventory/location.html", {
         "location": location, "groups": groups, "tree": tree, "unlinked": unlinked,
         "device_count": len(devices), "scrapped_count": len(all_devices) - len(devices),
+        "plan": _plan_data(request, location, devices),
+        "loc_clients": sorted({d.client for d in devices if d.client_id}, key=lambda c: c.name),
     })
+
+
+def _plan_data(request, location, devices):
+    """Всё, что нужно plan.js: зоны отделов, устройства, связи. Координаты — в клетках."""
+    deps = list(location.departments.all())
+    counts, by_ip, by_mac = {}, {}, {}
+    for d in devices:
+        counts[d.department_id] = counts.get(d.department_id, 0) + 1
+        if d.ip_address:
+            by_ip.setdefault(d.ip_address, []).append(d)
+        if d.mac_address:
+            by_mac.setdefault(d.mac_address, []).append(d)
+
+    def warns(d):
+        w = [f"IP повторяется: {o.name}" for o in by_ip.get(d.ip_address, []) if o.pk != d.pk]
+        return w + [f"MAC повторяется: {o.name}" for o in by_mac.get(d.mac_address, []) if o.pk != d.pk]
+    return {
+        "w": location.plan_w, "h": location.plan_h,
+        "provider": location.internet_provider,
+        "deps": [{"id": dep.pk, "name": dep.name, "n": counts.get(dep.pk, 0),
+                  "x": dep.plan_x, "y": dep.plan_y, "w": dep.plan_w, "h": dep.plan_h} for dep in deps],
+        "devices": [{
+            "id": d.pk, "name": d.name, "number": d.number, "type": d.device_type.name,
+            "icon": d.device_type.icon, "net": d.device_type.is_network, "status": d.status,
+            "client": d.client.name if d.client_id else "",
+            "foreign": d.is_foreign,
+            "status_label": d.get_status_display(), "dep": d.department_id,
+            "x": d.plan_x, "y": d.plan_y, "uplink": d.uplink_id, "port": d.uplink_port,
+            "ip": d.ip_address or "", "gw": d.gateway or "", "ipmode": d.get_ip_mode_display() if d.ip_mode else "",
+            "warn": warns(d), "anydesk": d.anydesk_id, "model": d.model,
+            "subnet": d.subnet, "ext": d.external_address, "ext_url": d.external_url, "login": d.access_login, "password": d.access_password,
+            "frontol": d.frontol_build or (d.get_frontol_version_display() if d.frontol_version else ""),
+            "url": d.get_absolute_url(), "edit": reverse("device_edit", args=[d.pk]),
+        } for d in devices],
+        "can_edit": request.user.has_perm("inventory.change_device"),
+        "can_add_dep": request.user.has_perm("inventory.add_department"),
+        "add_url": reverse("device_create") + f"?location={location.pk}",
+        "list_url": reverse("home") + f"?location={location.pk}",
+        "save_url": reverse("api_plan_save", args=[location.pk]),
+    }
+
+
+def _num(v, lo=0.0, hi=500.0):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(min(max(v, lo), hi), 2)
+
+
+@login_required
+@permission_required("inventory.change_device", raise_exception=True)
+@require_POST
+def api_plan_save(request, pk):
+    """Сохранить раскладку плана. Перенос устройства в зону другого отдела = смена отдела (в историю)."""
+    location = get_object_or_404(Location, pk=pk)
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return HttpResponseBadRequest("bad json")
+
+    with transaction.atomic():
+        Location.objects.filter(pk=pk).update(plan_w=int(_num(data.get("w"), 8, 200) or 0) or None,
+                                              plan_h=int(_num(data.get("h"), 6, 200) or 0) or None)
+        zones = {}
+        own = {d.pk: d for d in location.departments.all()}
+        for z in data.get("deps", []):
+            geo = {k: _num(z.get(k)) for k in ("x", "y", "w", "h")}
+            if None in geo.values():
+                continue
+            zid = z.get("id")
+            if isinstance(zid, str) and zid.startswith("new"):
+                name = (z.get("name") or "").strip()[:100]
+                if not name or not request.user.has_perm("inventory.add_department"):
+                    continue
+                dep, _ = Department.objects.get_or_create(location=location, name=name)
+            elif zid in own:
+                dep = own[zid]
+            else:
+                continue
+            for k, v in geo.items():
+                setattr(dep, "plan_" + k, v)
+            Department.objects.filter(pk=dep.pk).update(**{"plan_" + k: v for k, v in geo.items()})
+            zones[dep.pk] = dep
+
+        def zone_at(x, y):
+            hit = [z for z in zones.values()
+                   if z.plan_x <= x <= z.plan_x + z.plan_w and z.plan_y <= y <= z.plan_y + z.plan_h]
+            return min(hit, key=lambda z: z.plan_w * z.plan_h) if hit else None
+
+        moved = 0
+        devs = {d.pk: d for d in _device_qs().filter(location=location)}
+        for item in data.get("devices", []):
+            d = devs.get(item.get("id"))
+            x, y = _num(item.get("x")), _num(item.get("y"))
+            if not d or x is None or y is None:
+                continue
+            Device.objects.filter(pk=d.pk).update(plan_x=x, plan_y=y)
+            zone = zone_at(x, y)
+            if zone and zone.pk != d.department_id:
+                old = d.department.name if d.department else "без отдела"
+                d.department = zone
+                d._change_reason = f"Перемещение: {location.full_name}, {old} → {zone.name} (на плане)"
+                d.save(update_fields=["department", "updated_at"])
+                moved += 1
+    return JsonResponse({"ok": True, "moved": moved})
 
 
 # ---------- История ----------
@@ -177,6 +295,10 @@ def history_entries(records):
             delta = rec.diff_against(rec.prev_record)
             for ch in delta.changes:
                 field = Device._meta.get_field(ch.field)
+                if ch.field == "access_password":  # пароли в истории не показываем
+                    entry["changes"].append({"field": field.verbose_name, "old": "•••" if ch.old else "—",
+                                             "new": "изменён" if ch.new else "удалён"})
+                    continue
                 entry["changes"].append({
                     "field": field.verbose_name, "old": _display(field, ch.old), "new": _display(field, ch.new),
                 })
@@ -212,11 +334,20 @@ def device_detail(request, pk):
         "photo_form": PhotoForm(),
         "scrap_form": ScrapForm(),
         "downlinks": device.downlinks.select_related("device_type").exclude(status=SCRAPPED),
+        "chain": device.uplink_chain(),
+        "network": device.network(),
+        "ip_ok": device.ip_ok(),
+        "conflicts": device.conflicts(),
     })
 
 
-COPY_SKIP = {"number", "serial_number", "ip_address", "mac_address", "anydesk_id", "teamviewer_id",
-             "fn_number", "kkt_reg_number", "frontol_license", "terminal_id", "notes", "uplink_port"}
+def _warn_conflicts(request, device):
+    for text, other in device.conflicts():
+        messages.warning(request, f"{text} {other.name} ({other.location.name})" if other else text)
+
+
+COPY_SKIP = {"name", "number", "serial_number", "ip_address", "mac_address", "anydesk_id", "teamviewer_id",
+             "fn_number", "kkt_reg_number", "frontol_license", "terminal_id", "notes", "uplink_port", "gateway"}
 
 
 @login_required
@@ -230,11 +361,11 @@ def device_create(request):
             if fld in COPY_SKIP:
                 continue
             initial[fld] = getattr(src, fld + "_id") if hasattr(src, fld + "_id") else getattr(src, fld)
-        initial["name"] = f"{src.name} (копия)"
     form = DeviceForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         device = form.save()
         messages.success(request, f"Устройство «{device.name}» добавлено.")
+        _warn_conflicts(request, device)
         return redirect(device)
     return render(request, "inventory/device_form.html", {"form": form, "is_new": True})
 
@@ -248,6 +379,7 @@ def device_edit(request, pk):
         if form.has_changed():
             form.save()
             messages.success(request, "Изменения сохранены.")
+            _warn_conflicts(request, device)
         else:
             messages.info(request, "Ничего не изменилось.")
         return redirect(device)
@@ -272,9 +404,8 @@ def device_move(request, pk):
         new_loc, new_dep = form.cleaned_data["location"], form.cleaned_data["department"]
         if new_dep and new_dep.location_id != new_loc.pk:
             new_dep = None
-        old = f"{device.location.client.name}, {device.location.name}" + (
-            f", {device.department.name}" if device.department else "")
-        new = f"{new_loc.client.name}, {new_loc.name}" + (f", {new_dep.name}" if new_dep else "")
+        old = device.location.full_name + (f", {device.department.name}" if device.department else "")
+        new = new_loc.full_name + (f", {new_dep.name}" if new_dep else "")
         if new_loc.pk == device.location_id and (new_dep and new_dep.pk) == device.department_id:
             messages.info(request, "Устройство уже стоит здесь.")
             return redirect(device)
@@ -347,7 +478,10 @@ def api_location_options(request, pk):
         uplinks = uplinks.exclude(pk=request.GET["exclude"])
     return JsonResponse({
         "departments": [{"id": d.pk, "name": d.name} for d in Department.objects.filter(location_id=pk)],
-        "uplinks": [{"id": d.pk, "name": d.name} for d in uplinks],
+        "uplinks": [{"id": d.pk, "name": d.name, "net": d.lan(),
+                     "gw": d.ip_address if d.subnet else d.suggested_gateway()} for d in uplinks],
+        "routers": [{"net": d.subnet, "ip": d.ip_address, "foreign": d.is_foreign}
+                    for d in uplinks if d.subnet and d.ip_address],
     })
 
 

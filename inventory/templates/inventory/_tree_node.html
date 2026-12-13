@@ -6,6 +6,8 @@
       <b>{{ node.device.name }}</b>
       <span class="small">{% if node.device.ip_address %}<span class="data">{{ node.device.ip_address }}</span>{% else %}{{ node.device.device_type.name }}{% endif %}{% if node.device.department %}, {{ node.device.department.name }}{% endif %}</span>
     </span>
+    {% if node.device.subnet %}<span class="data small subnet-tag">{{ node.device.subnet }}</span>{% endif %}
+    {% if node.device.is_foreign %}<span class="status s-foreign">чужое</span>{% endif %}
     {% asset_tag node.device "sm" %}
   </a>
   {% if node.children %}
