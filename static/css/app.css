@@ -422,6 +422,14 @@ legend ~ * { clear: both; }
 .login-card .btn { margin-top: 6px; height: 42px; }
 .login-card .small { margin: 14px 0 0; text-align: center; }
 
+/* ---------- Справка ---------- */
+.help-lead { margin: 4px 0 16px; }
+.help { max-width: 760px; }
+.help .panel-title { display: flex; align-items: center; gap: 8px; }
+.help ul, .help ol { margin: 0; padding-left: 20px; display: grid; gap: 7px; }
+.help li { line-height: 1.5; }
+.help .asset { vertical-align: 1px; }
+
 /* ---------- Адаптив ---------- */
 @media (max-width: 1100px) {
   .dev-layout { grid-template-columns: 1fr; }
@@ -443,13 +451,41 @@ legend ~ * { clear: both; }
   .rail-nav a.on { box-shadow: inset 0 -2px 0 var(--tag); }
   .rail-me { margin: 0; padding: 0; border: 0; order: 4; }
   .main { padding: 16px 14px 80px; }
-  .row, .rows-compact .row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; }
-  .row-tag:empty { display: none; }
-  .row-main { grid-column: 2; }
-  .row-tag { grid-row: 1; }
-  .row-loc, .row-net { grid-column: 2 / -1; }
-  .row-net { flex-direction: row; gap: 10px; }
+  /* Строка устройства: 1) значок + название + статус, 2) наклейка + магазин · клиент, 3) IP/AnyDesk */
+  .row, .rows-compact .row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 10px; padding: 11px 14px; }
+  .row-main { grid-column: 1 / 3; grid-row: 1; }
+  .row-main > .muted { display: none; }
   .row-status { grid-column: 3; grid-row: 1; }
+  .row-tag { grid-column: 1; grid-row: 2; }
+  .row-tag:empty { display: none; }
+  .row-loc { grid-column: 2 / -1; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 6px; padding-left: 0; }
+  .row-tag:empty ~ .row-loc { grid-column: 1 / -1; padding-left: 25px; }
+  .row-loc > span + span::before { content: "·"; margin-right: 6px; color: var(--ink-2); }
+  .row-loc:empty { display: none; }
+  .row-net { grid-column: 1 / -1; grid-row: 3; flex-direction: row; gap: 12px; padding-left: 25px; }
+  .row-net:not(:has(span)) { display: none; }
+  .rows-compact .row-net { display: none; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .filters select { max-width: none; width: 100%; min-width: 0; height: 40px; }
+  .tabs { overflow-x: auto; scrollbar-width: none; gap: 0; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { white-space: nowrap; padding: 11px 10px; }
+  .dev-head { align-items: flex-start; }
+  .dev-id { width: 100%; }
+  .actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .actions > .btn, .actions summary.btn { width: 100%; justify-content: center; height: 42px; }
+  .dev-photos { order: 1; }
+  .upload-pick span { max-width: none; }
+  .upload input[type=text] { flex: 1 1 100%; height: 40px; }
+  .upload .btn { flex: 1 1 100%; justify-content: center; }
+  .plan { padding: 10px; }
+  .plan-svg { min-width: calc(var(--vbw, 40) * 15px); }
+  .diff, .diff tbody, .diff tr, .diff th { display: block; }
+  .diff tr { padding: 4px 0; }
+  .diff th { padding: 0; font-size: 13px; }
+  .diff td { display: inline; padding: 0 4px 0 0; }
+  .main .btn { height: 40px; }
+  .main .btn-sm { height: 36px; }
   .props { grid-template-columns: 112px minmax(0, 1fr); }
   .search-box input { height: 54px; font-size: 17px; }
   .search-kbd { display: none; }

@@ -30,7 +30,7 @@
   <div class="plan-bar" data-plan-bar>
     {% csrf_token %}
     <label class="plan-switch"><input type="checkbox" data-plan-links checked><span>Кабели</span></label>
-    <span class="plan-hint view-only muted small">Наведите на устройство — подсветится путь до роутера. Клик — карточка.</span>
+    <span class="plan-hint view-only muted small">Нажмите на устройство — откроется карточка и путь до роутера.</span>
     <span class="plan-hint edit-only muted small">Тяните устройства и отделы, уголок — размер.</span>
     <span class="plan-gap"></span>
     {% if plan.can_edit %}

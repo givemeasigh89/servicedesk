@@ -15,6 +15,7 @@ urlpatterns = [
     path("device/<int:pk>/qr.svg", views.device_qr, name="device_qr"),
     path("device/<int:pk>/label/", views.device_label, name="device_label"),
     path("history/", views.history_feed, name="history"),
+    path("help/", views.help_page, name="help"),
     path("api/location/<int:pk>/", views.api_location_options, name="api_location_options"),
     path("api/location/<int:pk>/plan/", views.api_plan_save, name="api_plan_save"),
     path("api/next-number/<int:type_id>/", views.api_next_number, name="api_next_number"),

@@ -309,6 +309,11 @@ def history_entries(records):
 
 
 @login_required
+def help_page(request):
+    return render(request, "inventory/help.html")
+
+
+@login_required
 def history_feed(request):
     records = Device.history.select_related("history_user").order_by("-history_date")
     kind = request.GET.get("kind")
